@@ -1,16 +1,22 @@
 # High-Precision Bond Pricing Engine
 
-Deterministic, high-throughput pricing for fixed-rate bonds. It handles term-sheet conventions, day counts, cash-flow schedules, accrued interest, price/yield/z-spread, risk measures (duration, convexity, DV01) and price elasticity.
+Deterministic, high-throughput pricing for fixed-rate bonds: term-sheet conventions, day counts, cash-flow schedules, accrued interest, price/yield/z-spread, risk (duration, convexity, DV01) and price elasticity.
 
-**Standard library only.** There are no third-party dependencies, so nothing can drift between machines or runs.
+**Standard library only.** No third-party dependencies, so results are reproducible across machines and runs.
+
+**Live demo:** https://high-precision-bond-pricing-engine.vercel.app
 
 Submission for yubi-challenge, Problem 1 (23BAI11036).
+
+## Requirements
+
+Docker, or Python 3.9 or newer. Nothing else to install.
 
 ## Quick start
 
 ```bash
 make run          # docker build + run on the sample evaluation data (about 2 s once the image is built)
-make run-local    # no Docker: Python >= 3.9, nothing to install (verified on 3.9.6 and 3.12)
+make run-local    # no Docker; verified on Python 3.9.6 and 3.12
 make test         # 69 tests, about 2 s
 ```
 
@@ -21,7 +27,7 @@ make ui           # open http://localhost:8000
 make ui-docker    # same, inside the container (publishes port 8000)
 ```
 
-Pick a sample bond or edit the term sheet, then enter a yield or a clean price. The UI shows price, accrued interest, duration, convexity, DV01, a price-yield chart, the cash flows, and the parity check against the 50-digit Decimal reference. A second tab estimates demand elasticity from pasted order flow.
+The UI is also hosted at the live demo link above. Pick a sample bond or edit the term sheet (frequency, day count, business-day rule, holiday calendar, end-of-month flag), then enter a yield or a clean price. It shows price, accrued interest, duration, convexity, DV01, a price-yield chart, the remaining cash flows, and the parity check against the 50-digit Decimal reference. A second tab estimates demand elasticity from pasted order flow. Inputs stay on your device.
 
 ### Custom data
 
@@ -31,15 +37,19 @@ python -m yubi_bond --bonds my_bonds.json --curve my_curve.json --orders my_orde
 
 The JSON shapes match the files in `data/`. The engine is generic: every number comes from the inputs.
 
+<!-- TODO (author): paste the real output of `make run` here as a "Sample output" section. -->
+
+<!-- TODO (author): add a short Python snippet calling engine.price_from_yield, using the real signature. -->
+
 ## Features
 
-- Term-sheet validation with hashable, immutable bond definitions
-- Six day-count conventions: ACT/360, ACT/365F, 30/360 US, 30E/360, ACT/ACT ISDA, ACT/ACT ICMA
-- Backward schedule generation from maturity with end-of-month handling, a short first stub, and business-day-adjusted payment dates
-- Price from yield, yield from clean price, and batch pricing
+- Validated, hashable term sheets
+- Six day counts: ACT/360, ACT/365F, 30/360 US, 30E/360, ACT/ACT ISDA, ACT/ACT ICMA
+- Backward schedules from maturity with end-of-month handling, a short first stub, and business-day-adjusted payment dates
+- Price from yield, yield from clean price, batch pricing
 - Z-spread against a zero curve
-- Modified duration, convexity and DV01
-- Two readings of price elasticity (see below)
+- Modified and Macaulay duration, convexity, DV01
+- Two readings of price elasticity (below)
 
 ## How it works
 
@@ -54,7 +64,7 @@ term sheet (Bond, validated, hashable)
    -> elasticity.fit_constant_elasticity / price_yield_elasticity
 ```
 
-Two pricers run side by side. The Decimal reference is the source of truth. The float64 closed form is the fast path, and the tests require the two to agree.
+Two pricers run side by side. The Decimal reference is the source of truth; the float64 closed form is the fast path, and the tests require them to agree. Timings are indicative and depend on hardware; the benchmark lives in `src/yubi_bond/bench`.
 
 ## Pricing convention
 
@@ -88,13 +98,13 @@ data/            sample term sheets, zero curve, synthetic order flow
 
 ## Testing
 
-`make test` runs 69 tests. They prove these invariants:
+`make test` runs 69 tests covering these invariants:
 
 - Exact agreement with an independent exact-rational (`Fraction`) implementation
 - A par bond prices at 100 on coupon dates
 - Price is strictly decreasing and convex in yield
 - Price-to-yield-to-price round trips
-- Fast closed form equals the reference, and the closed form equals the term-by-term loop
+- Fast closed form equals the reference; closed form equals the term-by-term loop
 - Finite-difference parity for duration, convexity and DV01
 - Bit-identical results under input permutation, cache clearing and hostile global `decimal` settings
 - No price jump across a coupon date
@@ -112,3 +122,7 @@ Not modelled:
 - Amortising, callable and floating-rate structures
 - Long first stubs
 - Holiday calendars beyond weekends plus the explicit holiday set supplied in the data
+
+## Author
+
+Raghuvendra, B.Tech AIML, VIT Bhopal. GitHub: [raghuvendra34](https://github.com/raghuvendra34) · Portfolio: [raghuvendra34.github.io](https://raghuvendra34.github.io)

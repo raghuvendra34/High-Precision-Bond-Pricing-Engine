@@ -1,0 +1,17 @@
+{
+  "_note": "Synthetic term sheets for evaluation. ISINs are fictitious. Holidays are an illustrative list, not an official calendar.",
+  "settlement_date": "2026-12-07",
+  "calendars": {
+    "IN_ILLUSTRATIVE": ["2026-12-25", "2027-01-26", "2027-03-29", "2027-08-15", "2027-10-02", "2027-12-25"]
+  },
+  "bonds": [
+    {"isin": "SAMPLE-GSEC-2036", "coupon_rate": "0.0705", "frequency": 2, "issue_date": "2016-06-18", "maturity_date": "2036-06-18", "day_count": "30/360US", "calendar": "IN_ILLUSTRATIVE", "market_yield": 0.0710},
+    {"isin": "SAMPLE-CORP-A-2030", "coupon_rate": "0.0925", "frequency": 1, "issue_date": "2025-03-15", "maturity_date": "2030-03-15", "day_count": "ACT/ACT ICMA", "calendar": "IN_ILLUSTRATIVE", "market_yield": 0.0990},
+    {"isin": "SAMPLE-CORP-B-2028", "coupon_rate": "0.1050", "frequency": 4, "issue_date": "2024-02-29", "maturity_date": "2028-02-29", "day_count": "ACT/365F", "calendar": "IN_ILLUSTRATIVE", "eom": true, "market_yield": 0.1125},
+    {"isin": "SAMPLE-ZERO-2029", "coupon_rate": "0", "frequency": 2, "issue_date": "2026-05-31", "maturity_date": "2029-05-31", "day_count": "ACT/ACT ISDA", "bdc": "FOLLOWING", "eom": true, "market_yield": 0.0865},
+    {"isin": "SAMPLE-STUB-2031", "coupon_rate": "0.0880", "frequency": 2, "issue_date": "2026-10-20", "maturity_date": "2031-03-15", "day_count": "ACT/ACT ICMA", "calendar": "IN_ILLUSTRATIVE", "market_yield": 0.0910},
+    {"isin": "SAMPLE-MONTHLY-2027", "coupon_rate": "0.1100", "frequency": 12, "issue_date": "2025-08-31", "maturity_date": "2027-08-31", "day_count": "ACT/360", "calendar": "IN_ILLUSTRATIVE", "eom": true, "market_yield": 0.1180},
+    {"isin": "SAMPLE-EURO-2033", "coupon_rate": "0.0780", "frequency": 2, "issue_date": "2023-08-31", "maturity_date": "2033-08-31", "day_count": "30E/360", "bdc": "PRECEDING", "eom": true, "market_yield": 0.0805},
+    {"isin": "SAMPLE-NEARMAT-2027", "coupon_rate": "0.0850", "frequency": 2, "issue_date": "2022-01-10", "maturity_date": "2027-01-10", "day_count": "30/360US", "calendar": "IN_ILLUSTRATIVE", "market_yield": 0.0700}
+  ]
+}

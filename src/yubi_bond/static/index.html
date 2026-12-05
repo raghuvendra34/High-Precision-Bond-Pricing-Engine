@@ -1,0 +1,1787 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bond Pricing Engine</title>
+  <style>
+    :root {
+      --bg: #f7f4ef;
+      --dot: #e2dcd3;
+      --surface: #ffffff;
+      --surface-2: #f5f3ef;
+      --surface-dot: #ebe6de;
+      --border: #e7e2da;
+      --border-strong: #d8d1c7;
+      --text: #161514;
+      --muted: #6e6a64;
+      --accent: #f2520c;
+      --accent-hi: #ff7936;
+      --accent-lo: #c93a04;
+      --accent-soft: #fff2eb;
+      --accent-ink: #ffffff;
+      --ok: #15803d;
+      --ok-bg: #ecfdf3;
+      --ok-border: #bbf7d0;
+      --bad: #b91c1c;
+      --bad-bg: #fef2f2;
+      --bad-border: #fecaca;
+      --shadow: 0 12px 34px rgba(24, 18, 12, 0.06);
+      --shadow-sm: 0 2px 8px rgba(24, 18, 12, 0.05);
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0f0e0d;
+      --dot: #23201d;
+      --surface: #171615;
+      --surface-2: #201e1c;
+      --surface-dot: #292623;
+      --border: #2c2926;
+      --border-strong: #3b3733;
+      --text: #f5f2ec;
+      --muted: #9e988f;
+      --accent: #f45d18;
+      --accent-hi: #ff7c3d;
+      --accent-lo: #bf3904;
+      --accent-soft: #2b1a12;
+      --accent-ink: #ffffff;
+      --ok: #4ade80;
+      --ok-bg: #11261a;
+      --ok-border: #1e462f;
+      --bad: #f87171;
+      --bad-bg: #2a1414;
+      --bad-border: #562424;
+      --shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root[data-theme="auto"] {
+        --bg: #0f0e0d;
+        --dot: #23201d;
+        --surface: #171615;
+        --surface-2: #201e1c;
+        --surface-dot: #292623;
+        --border: #2c2926;
+        --border-strong: #3b3733;
+        --text: #f5f2ec;
+        --muted: #9e988f;
+        --accent: #f45d18;
+        --accent-hi: #ff7c3d;
+        --accent-lo: #bf3904;
+        --accent-soft: #2b1a12;
+        --accent-ink: #ffffff;
+        --ok: #4ade80;
+        --ok-bg: #11261a;
+        --ok-border: #1e462f;
+        --bad: #f87171;
+        --bad-bg: #2a1414;
+        --bad-border: #562424;
+        --shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+        --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--dot) 1.1px, transparent 1.1px);
+      background-size: 20px 20px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .page {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 18px 20px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Floating Pill Top Bar */
+    .pill-nav {
+      position: sticky;
+      top: 14px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 7px 8px 7px 20px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    .wordmark {
+      display: inline-flex;
+      align-items: baseline;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      color: var(--text);
+      text-decoration: none;
+      flex: 0 0 auto;
+    }
+
+    .wordmark .dot {
+      color: var(--accent);
+    }
+
+    .pill-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .pill-tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: 500 13px/1 var(--sans);
+      padding: 8px 15px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+      white-space: nowrap;
+    }
+
+    .pill-tab:hover {
+      color: var(--text);
+    }
+
+    .pill-tab[aria-current="page"] {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: var(--shadow-sm);
+      font-weight: 600;
+    }
+
+    .pill-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+    }
+
+    .badge-ok {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+      color: var(--ok);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .dot-ok {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--ok);
+      display: inline-block;
+      flex: 0 0 auto;
+    }
+
+    .btn-cta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: 999px;
+      border: 0;
+      background: linear-gradient(135deg, var(--accent-hi), var(--accent) 55%, var(--accent-lo));
+      color: var(--accent-ink);
+      font: 600 13px/1 var(--sans);
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(242, 82, 12, 0.28);
+      transition: transform 140ms ease, opacity 140ms ease;
+      white-space: nowrap;
+    }
+
+    .btn-cta-pill:hover {
+      opacity: 0.94;
+      transform: translateY(-1px);
+    }
+
+    .btn-cta-pill:disabled {
+      opacity: 0.6;
+      cursor: wait;
+      transform: none;
+    }
+
+    /* Portal Window Frame */
+    .portal {
+      display: grid;
+      grid-template-columns: 224px minmax(0, 1fr);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      min-height: 760px;
+    }
+
+    .sidebar {
+      background: var(--surface-2);
+      border-right: 1px solid var(--border);
+      padding: 18px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .win-dots {
+      display: flex;
+      gap: 6px;
+      padding: 0 4px;
+    }
+
+    .win-dots span {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--border-strong);
+    }
+
+    .side-brand {
+      padding: 2px 6px;
+    }
+
+    .side-sub {
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .side-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .side-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font: 500 13px/1.2 var(--sans);
+      text-align: left;
+      cursor: pointer;
+      transition: background 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .side-btn:hover {
+      color: var(--text);
+      background: var(--surface);
+    }
+
+    .side-btn[aria-current="page"] {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+      box-shadow: var(--shadow-sm);
+      font-weight: 600;
+    }
+
+    .side-btn[aria-current="page"] svg {
+      color: var(--accent);
+    }
+
+    .side-btn svg {
+      width: 16px;
+      height: 16px;
+      flex: 0 0 auto;
+    }
+
+    .side-bottom {
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .cmd-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 6px 6px 10px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .cmd-prompt {
+      color: var(--accent);
+      margin-right: 4px;
+      user-select: none;
+    }
+
+    .btn-xs {
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font: 500 11px/1.2 var(--sans);
+      cursor: pointer;
+      transition: background 140ms ease;
+    }
+
+    .btn-xs:hover {
+      background: var(--border);
+    }
+
+    .theme-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      align-self: flex-start;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 26px;
+      border-radius: 999px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease;
+    }
+
+    .theme-btn:hover {
+      color: var(--text);
+    }
+
+    .theme-btn[aria-pressed="true"] {
+      background: var(--surface-2);
+      color: var(--accent);
+    }
+
+    .theme-btn svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .side-note {
+      font-size: 11.5px;
+      color: var(--muted);
+      padding: 0 2px;
+    }
+
+    /* Main Portal Area */
+    .workspace {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ws-head {
+      padding: 20px 26px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .ws-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .dot-acc {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--accent);
+      display: inline-block;
+    }
+
+    .ws-head h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+    }
+
+    .ws-sub {
+      margin: 4px 0 0;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .ws-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .pill-meta b {
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-size: 11px;
+      font-family: var(--mono);
+    }
+
+    .ul-tabs {
+      display: flex;
+      gap: 20px;
+    }
+
+    .ul-tab {
+      position: relative;
+      border: 0;
+      background: transparent;
+      padding: 0 0 11px;
+      font: 500 13.5px/1.2 var(--sans);
+      color: var(--muted);
+      cursor: pointer;
+      transition: color 140ms ease;
+    }
+
+    .ul-tab:hover {
+      color: var(--text);
+    }
+
+    .ul-tab[aria-current="page"] {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .ul-tab[aria-current="page"]::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      background: var(--accent);
+      border-radius: 2px;
+    }
+
+    .ws-body {
+      padding: 22px 26px 28px;
+      display: grid;
+      grid-template-columns: minmax(290px, 370px) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    /* Dotted Workflow Card & Clean Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      min-width: 0;
+    }
+
+    .card-dotted {
+      background-color: var(--surface-2);
+      background-image: radial-gradient(var(--surface-dot) 1px, transparent 1px);
+      background-size: 10px 10px;
+    }
+
+    .card-inner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .step-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .step-num {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .step-num strong {
+      color: var(--text);
+    }
+
+    .card-title {
+      margin: 2px 0 0;
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .label-caps {
+      margin: 0;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .status-chip.ok {
+      color: var(--ok);
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+    }
+
+    /* Form Controls */
+    .fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    input[type="text"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      min-width: 0;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font: 400 13px/1.35 var(--sans);
+      transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    input[type="text"],
+    input[type="date"] {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    textarea {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      resize: vertical;
+      min-height: 150px;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--accent);
+      outline: none;
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .check-row input {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      margin: 0;
+    }
+
+    .check-row label {
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 14px 0;
+      border: 0;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font: 600 13.5px/1.2 var(--sans);
+      cursor: pointer;
+      transition: opacity 140ms ease, background 140ms ease, transform 140ms ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-hi), var(--accent) 55%, var(--accent-lo));
+      color: var(--accent-ink);
+      box-shadow: 0 4px 14px rgba(242, 82, 12, 0.24);
+    }
+
+    .btn-primary:hover {
+      opacity: 0.94;
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: wait;
+      transform: none;
+    }
+
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+      font-weight: 500;
+    }
+
+    .btn-ghost:hover {
+      background: var(--surface-2);
+    }
+
+    .alert {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--bad-border);
+      background: var(--bad-bg);
+      color: var(--bad);
+      font-size: 13px;
+      font-weight: 500;
+      word-break: break-word;
+    }
+
+    .card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 12px;
+      padding: 0 2px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .status-local {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* Orange Hero Result Card (Kivo Gradient Signature) */
+    .hero-kpi {
+      position: relative;
+      overflow: hidden;
+      border-radius: 18px;
+      padding: 20px 22px;
+      color: #ffffff;
+      background-color: var(--accent);
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px),
+        linear-gradient(140deg, #ff7a38 0%, #ee4e0b 48%, #c63704 100%);
+      background-size: 14px 14px, 100% 100%;
+      box-shadow: 0 12px 30px rgba(238, 78, 11, 0.22);
+    }
+
+    .hero-kpi-bg {
+      position: absolute;
+      right: -28px;
+      top: -28px;
+      width: 210px;
+      height: 210px;
+      pointer-events: none;
+      opacity: 0.22;
+    }
+
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .hero-pill-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #ffffff;
+    }
+
+    .hero-kpi-grid {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    .hero-val {
+      font-family: var(--mono);
+      font-size: 38px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hero-sub {
+      font-size: 12.5px;
+      opacity: 0.92;
+      margin-top: 4px;
+    }
+
+    .hero-meta {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hero-mini {
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      min-width: 112px;
+    }
+
+    .hero-mini span {
+      display: block;
+      font-size: 11px;
+      opacity: 0.9;
+    }
+
+    .hero-mini strong {
+      display: block;
+      margin-top: 2px;
+      font-family: var(--mono);
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Crisp KPI Tile Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .kpi-grid-el {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 14px;
+      min-width: 0;
+    }
+
+    .tile-k {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .tile-v {
+      margin-top: 6px;
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .parity-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      word-break: break-word;
+      min-height: 40px;
+    }
+
+    .parity-bar svg {
+      width: 15px;
+      height: 15px;
+      color: var(--ok);
+      flex: 0 0 auto;
+    }
+
+    /* Chart & Cash Flows */
+    .chart-wrap {
+      width: 100%;
+    }
+
+    .chart-wrap svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 640 / 250;
+    }
+
+    .table-wrap {
+      max-height: 260px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th,
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--surface-2);
+      font-family: var(--sans);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    th:last-child,
+    td:last-child {
+      text-align: right;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .hint-card {
+      padding: 13px 15px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border);
+      font-size: 13.5px;
+      color: var(--text);
+      min-height: 44px;
+    }
+
+    @media (max-width: 960px) {
+      .portal {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+        gap: 12px;
+      }
+
+      .win-dots,
+      .side-note {
+        display: none;
+      }
+
+      .side-nav {
+        flex-direction: row;
+      }
+
+      .side-btn {
+        justify-content: center;
+        flex: 1 1 0;
+      }
+
+      .side-bottom {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 0;
+      }
+
+      .ws-body {
+        grid-template-columns: 1fr;
+        padding: 18px;
+      }
+
+      .ws-head {
+        padding: 16px 18px 0;
+      }
+    }
+
+    @media (max-width: 700px) {
+      .page {
+        padding: 12px 12px 24px;
+        gap: 14px;
+      }
+
+      .pill-nav {
+        padding: 6px 8px 6px 14px;
+        gap: 8px;
+      }
+
+      .pill-actions .badge-ok,
+      .btn-cta-pill {
+        display: none;
+      }
+
+      .kpi-grid,
+      .kpi-grid-el {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .hero-val {
+        font-size: 30px;
+      }
+    }
+
+    @media (max-width: 440px) {
+      .fields {
+        grid-template-columns: 1fr;
+      }
+
+      .pill-tab {
+        padding: 7px 10px;
+        font-size: 12px;
+      }
+
+      .side-bottom {
+        flex-direction: column;
+        align-items: stretch;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+      *,
+      *::before,
+      *::after {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+    <header class="pill-nav">
+      <div class="wordmark">yubi<span class="dot">.</span></div>
+      <nav class="pill-tabs" aria-label="Top navigation">
+        <button type="button" class="pill-tab" id="top-price" aria-current="page">Price &amp; risk</button>
+        <button type="button" class="pill-tab" id="top-elas">Demand elasticity</button>
+      </nav>
+      <div class="pill-actions">
+        <span class="badge-ok"><span class="dot-ok" aria-hidden="true"></span>Local</span>
+        <button type="button" class="btn-cta-pill" id="top-run">
+          <span id="top-run-label">Price it</span>
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 8H13M9.5 4.5L13 8L9.5 11.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="portal">
+      <aside class="sidebar">
+        <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="side-brand">
+          <div class="wordmark">yubi<span class="dot">.</span></div>
+          <div class="side-sub">Bond Engine</div>
+        </div>
+
+        <nav class="side-nav" aria-label="Workspace views">
+          <button type="button" class="side-btn" id="side-price" aria-current="page">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M3 15L8 10L11.5 13L17 6.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                stroke-linejoin="round" />
+              <path d="M3 17H17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+            <span>Price &amp; risk</span>
+          </button>
+          <button type="button" class="side-btn" id="side-elas">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="6" cy="7" r="2" stroke="currentColor" stroke-width="1.6" />
+              <circle cx="10.5" cy="11" r="2" stroke="currentColor" stroke-width="1.6" />
+              <circle cx="15" cy="14" r="2" stroke="currentColor" stroke-width="1.6" />
+              <path d="M4 5L16.5 15.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+            </svg>
+            <span>Demand elasticity</span>
+          </button>
+        </nav>
+
+        <div class="side-bottom">
+          <div class="cmd-strip">
+            <span><span class="cmd-prompt">$</span><code id="cmd-text">make ui</code></span>
+            <button type="button" class="btn-xs" id="copy-cmd">Copy</button>
+          </div>
+          <div class="theme-switch" role="group" aria-label="Color theme">
+            <button type="button" class="theme-btn" id="theme-light" aria-label="Light theme" aria-pressed="true"
+              title="Light">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <circle cx="10" cy="10" r="3.5" stroke="currentColor" stroke-width="1.6" />
+                <path
+                  d="M10 2.5V4.5M10 15.5V17.5M2.5 10H4.5M15.5 10H17.5M4.7 4.7L6.1 6.1M13.9 13.9L15.3 15.3M15.3 4.7L13.9 6.1M6.1 13.9L4.7 15.3"
+                  stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+            </button>
+            <button type="button" class="theme-btn" id="theme-auto" aria-label="System theme" aria-pressed="false"
+              title="System">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <rect x="3" y="4" width="14" height="9.5" rx="1.8" stroke="currentColor" stroke-width="1.6" />
+                <path d="M7.5 16.5H12.5M10 13.5V16.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              </svg>
+            </button>
+            <button type="button" class="theme-btn" id="theme-dark" aria-label="Dark theme" aria-pressed="false"
+              title="Dark">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M15.5 12.6A6 6 0 0 1 7.4 4.5a6.2 6.2 0 1 0 8.1 8.1Z" stroke="currentColor" stroke-width="1.6"
+                  stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+          <div class="side-note">Standard library only. Runs locally.</div>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <div class="ws-head">
+          <div class="ws-row">
+            <div>
+              <div class="eyebrow"><span class="dot-acc" aria-hidden="true"></span>Deterministic fixed-rate pricing
+              </div>
+              <h1 id="ws-title">Bond pricing, exact to 50 digits.</h1>
+              <p class="ws-sub">Day counts, schedules, accrued interest, yield, risk and elasticity, all from one tested
+                engine.</p>
+            </div>
+            <div class="ws-pills">
+              <span class="pill-meta">Precision <b>50d</b></span>
+              <span class="badge-ok" id="engine-status"><span class="dot-ok" aria-hidden="true"></span>Ready</span>
+            </div>
+          </div>
+          <div class="ul-tabs" aria-label="Section tabs">
+            <button type="button" class="ul-tab" id="ul-price" aria-current="page">Price &amp; risk</button>
+            <button type="button" class="ul-tab" id="ul-elas">Demand elasticity</button>
+          </div>
+        </div>
+
+        <div class="ws-body">
+          <form id="engine-form" class="card card-dotted" novalidate>
+            <div class="step-head">
+              <div>
+                <div class="step-num"><strong>01</strong> / 02</div>
+                <h2 class="card-title">Term sheet</h2>
+              </div>
+              <span class="status-chip">Per 100 face</span>
+            </div>
+
+            <div class="card-inner">
+              <div class="fields">
+                <div class="field full">
+                  <label for="sample">Load sample bond</label>
+                  <select id="sample"></select>
+                </div>
+                <div class="field full">
+                  <label for="isin">ISIN / name</label>
+                  <input id="isin" type="text" value="CUSTOM-1" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label for="coupon">Coupon % p.a.</label>
+                  <input id="coupon" type="text" value="7.25" inputmode="decimal" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label for="freq">Frequency</label>
+                  <select id="freq">
+                    <option value="1">Annual</option>
+                    <option value="2" selected>Semi-annual</option>
+                    <option value="4">Quarterly</option>
+                    <option value="12">Monthly</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="issue">Issue date</label>
+                  <input id="issue" type="date" value="2024-01-15">
+                </div>
+                <div class="field">
+                  <label for="maturity">Maturity date</label>
+                  <input id="maturity" type="date" value="2034-01-15">
+                </div>
+                <div class="field full">
+                  <label for="dc">Day count</label>
+                  <select id="dc">
+                    <option value="30/360US">30/360US</option>
+                    <option value="30E/360">30E/360</option>
+                    <option value="ACT/360">ACT/360</option>
+                    <option value="ACT/365F">ACT/365F</option>
+                    <option value="ACT/ACT ISDA">ACT/ACT ISDA</option>
+                    <option value="ACT/ACT ICMA">ACT/ACT ICMA</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="bdc">Business-day rule</label>
+                  <select id="bdc">
+                    <option value="MODIFIED_FOLLOWING">MODIFIED_FOLLOWING</option>
+                    <option value="FOLLOWING">FOLLOWING</option>
+                    <option value="PRECEDING">PRECEDING</option>
+                    <option value="UNADJUSTED">UNADJUSTED</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="cal">Holiday calendar</label>
+                  <select id="cal">
+                    <option value="">Weekends only</option>
+                  </select>
+                </div>
+                <div class="field full">
+                  <label for="settle">Settlement date</label>
+                  <input id="settle" type="date">
+                </div>
+                <div class="field full check-row">
+                  <input id="eom" type="checkbox">
+                  <label for="eom">End-of-month schedule</label>
+                </div>
+              </div>
+
+              <hr class="divider">
+
+              <div id="pricebox">
+                <div class="step-head">
+                  <span class="label-caps">Quote input</span>
+                </div>
+                <div class="fields">
+                  <div class="field">
+                    <label for="mode">Given</label>
+                    <select id="mode">
+                      <option value="yield">Yield (YTM)</option>
+                      <option value="price">Clean price</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="value" id="valuelabel">Yield %</label>
+                    <input id="value" type="text" value="7.00" inputmode="decimal" autocomplete="off">
+                  </div>
+                </div>
+                <div class="btn-row">
+                  <button type="submit" class="btn btn-primary" id="go-price">Price it</button>
+                </div>
+              </div>
+
+              <div id="elasbox" hidden>
+                <div class="step-head">
+                  <span class="label-caps">Order flow</span>
+                </div>
+                <div class="field">
+                  <label for="orders">One "yield %, size" pair per line</label>
+                  <textarea id="orders" spellcheck="false" placeholder="9.10, 250000"></textarea>
+                </div>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-ghost" id="load-orders">Load sample order flow</button>
+                  <button type="submit" class="btn btn-primary" id="go-elas">Estimate elasticity</button>
+                </div>
+              </div>
+
+              <div id="err" class="alert" role="alert" hidden></div>
+            </div>
+
+            <div class="card-foot">
+              <span class="status-local"><span class="dot-ok" aria-hidden="true"></span>Nothing leaves this
+                device</span>
+            </div>
+          </form>
+
+          <section class="stack" id="out-price" aria-label="Price and risk results">
+            <div class="hero-kpi">
+              <svg class="hero-kpi-bg" viewBox="0 0 200 200" fill="none" aria-hidden="true">
+                <circle cx="100" cy="100" r="82" stroke="#ffffff" stroke-width="14"
+                  stroke-dasharray="60 12 36 10 92 14" />
+                <circle cx="100" cy="100" r="52" stroke="#ffffff" stroke-width="2" stroke-dasharray="4 6" />
+              </svg>
+              <div class="hero-pill"><span class="hero-pill-dot" aria-hidden="true"></span>Clean price - per 100 face
+              </div>
+              <div class="hero-kpi-grid">
+                <div>
+                  <div class="hero-val" id="m-clean">-</div>
+                  <div class="hero-sub" id="hero-isin">Press "Price it"</div>
+                </div>
+                <div class="hero-meta">
+                  <div class="hero-mini"><span>Yield %</span><strong id="m-ytm-top">-</strong></div>
+                  <div class="hero-mini"><span>Dirty price</span><strong id="m-dirty-top">-</strong></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card card-dotted">
+              <div class="step-head">
+                <div>
+                  <div class="step-num"><strong>02</strong> / 02</div>
+                  <h2 class="card-title">Pricing &amp; risk metrics</h2>
+                </div>
+                <span class="status-chip ok" id="price-badge">Done</span>
+              </div>
+              <div class="kpi-grid">
+                <div class="tile">
+                  <div class="tile-k">Dirty price</div>
+                  <div class="tile-v" id="m-dirty">-</div>
+                </div>
+                <div class="tile">
+                  <div class="tile-k">Accrued</div>
+                  <div class="tile-v" id="m-accrued">-</div>
+                </div>
+                <div class="tile">
+                  <div class="tile-k">Yield %</div>
+                  <div class="tile-v" id="m-ytm">-</div>
+                </div>
+                <div class="tile">
+                  <div class="tile-k">Modified duration</div>
+                  <div class="tile-v" id="m-mod">-</div>
+                </div>
+                <div class="tile">
+                  <div class="tile-k">Macaulay duration</div>
+                  <div class="tile-v" id="m-mac">-</div>
+                </div>
+                <div class="tile">
+                  <div class="tile-k">Convexity</div>
+                  <div class="tile-v" id="m-conv">-</div>
+                </div>
+                <div class="tile">
+                  <div class="tile-k">DV01 / 100 face</div>
+                  <div class="tile-v" id="m-dv01">-</div>
+                </div>
+                <div class="tile">
+                  <div class="tile-k">Price-yield elasticity</div>
+                  <div class="tile-v" id="m-elas">-</div>
+                </div>
+              </div>
+              <div class="parity-bar" style="margin-top:12px">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.6" />
+                  <path d="M6.8 10.2L9 12.4L13.5 7.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
+                    stroke-linejoin="round" />
+                </svg>
+                <span id="parity">Decimal(50-digit) reference clean price: -</span>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="step-head">
+                <div>
+                  <div class="label-caps">Curve</div>
+                  <h2 class="card-title">Price vs yield</h2>
+                </div>
+                <span class="status-chip" id="curve-point">-</span>
+              </div>
+              <div class="chart-wrap">
+                <svg id="curve-svg" viewBox="0 0 640 250" role="img"
+                  aria-label="Clean price as a function of yield"></svg>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="step-head">
+                <div>
+                  <div class="label-caps">Schedule</div>
+                  <h2 class="card-title">Remaining cash flows</h2>
+                </div>
+                <span class="status-chip" id="cf-count">0 payments</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Payment date</th>
+                      <th>Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cf"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section class="stack" id="out-elas" aria-label="Demand elasticity results" hidden>
+            <div class="hero-kpi">
+              <svg class="hero-kpi-bg" viewBox="0 0 200 200" fill="none" aria-hidden="true">
+                <circle cx="100" cy="100" r="82" stroke="#ffffff" stroke-width="14"
+                  stroke-dasharray="60 12 36 10 92 14" />
+                <circle cx="100" cy="100" r="52" stroke="#ffffff" stroke-width="2" stroke-dasharray="4 6" />
+              </svg>
+              <div class="hero-pill"><span class="hero-pill-dot" aria-hidden="true"></span>Constant-elasticity fit: ln Q
+                = a + ε ln P</div>
+              <div class="hero-kpi-grid">
+                <div>
+                  <div class="hero-val" id="e-val">-</div>
+                  <div class="hero-sub">Elasticity estimate</div>
+                </div>
+                <div class="hero-meta">
+                  <div class="hero-mini"><span>Regime</span><strong id="e-regime-top">-</strong></div>
+                  <div class="hero-mini"><span>Observations</span><strong id="e-n-top">-</strong></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card card-dotted">
+              <div class="step-head">
+                <div>
+                  <div class="step-num"><strong>02</strong> / 02</div>
+                  <h2 class="card-title">Regression diagnostics</h2>
+                </div>
+                <span class="status-chip ok" id="el-badge">Waiting</span>
+              </div>
+              <div class="kpi-grid-el">
+                <div class="tile">
+                  <div class="tile-k">95% CI (bootstrap)</div>
+                  <div class="tile-v" id="e-ci">-</div>
+                </div>
+                <div class="tile">
+                  <div class="tile-k">R-squared</div>
+                  <div class="tile-v" id="e-r2">-</div>
+                </div>
+                <div class="tile">
+                  <div class="tile-k">Std error</div>
+                  <div class="tile-v" id="e-se">-</div>
+                </div>
+                <div class="tile">
+                  <div class="tile-k">Observations</div>
+                  <div class="tile-v" id="e-n">-</div>
+                </div>
+                <div class="tile">
+                  <div class="tile-k">Regime</div>
+                  <div class="tile-v" id="e-regime">-</div>
+                </div>
+              </div>
+              <div class="hint-card" style="margin-top:12px" id="e-hint">Load or paste order flow, then estimate.</div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+      const NS = 'http://www.w3.org/2000/svg';
+      const $ = id => document.getElementById(id);
+      const clear = n => { while (n.firstChild) n.removeChild(n.firstChild); };
+      const mk = (tag, attrs, text, ns) => {
+        const n = ns ? document.createElementNS(ns, tag) : document.createElement(tag);
+        if (attrs) Object.keys(attrs).forEach(k => n.setAttribute(k, attrs[k]));
+        if (text !== undefined) n.textContent = text;
+        return n;
+      };
+      const fmt = (x, d) => {
+        const n = Number(x);
+        return (x === null || x === undefined || !isFinite(n)) ? '-' : n.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+      };
+      const setErr = msg => { $('err').textContent = msg || ''; $('err').hidden = !msg; };
+      const api = (path, body) => fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      }).then(r => r.json().catch(() => ({})).then(j => {
+        if (!r.ok) throw new Error(j.error || ('Request failed (' + r.status + ')'));
+        return j;
+      }));
+
+      let SAMPLE = null;
+      let VIEW = 'price';
+
+      const setTheme = mode => {
+        document.documentElement.setAttribute('data-theme', mode);
+        ['light', 'auto', 'dark'].forEach(m => $('theme-' + m).setAttribute('aria-pressed', String(m === mode)));
+        try { localStorage.setItem('yubi-bond-theme', mode); } catch (e) { }
+      };
+      try {
+        const saved = localStorage.getItem('yubi-bond-theme');
+        if (saved === 'light' || saved === 'auto' || saved === 'dark') setTheme(saved);
+      } catch (e) { }
+
+      const bondPayload = () => ({
+        isin: $('isin').value.trim() || 'CUSTOM',
+        coupon_pct: $('coupon').value.trim(),
+        frequency: parseInt($('freq').value, 10),
+        issue_date: $('issue').value,
+        maturity_date: $('maturity').value,
+        day_count: $('dc').value,
+        bdc: $('bdc').value,
+        eom: $('eom').checked,
+        calendar: $('cal').value || null
+      });
+
+      const drawChart = (pts, y0, p0) => {
+        const svg = $('curve-svg');
+        clear(svg);
+        if (!pts || !pts.length) return;
+        const W = 640, H = 250, L = 58, R = 16, T = 16, B = 36;
+        const xs = pts.map(q => Number(q.y)), ps = pts.map(q => Number(q.p));
+        let x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
+        let pmin = Math.min.apply(null, ps), pmax = Math.max.apply(null, ps);
+        if (x1 === x0) { x0 -= 0.5; x1 += 0.5; }
+        const pad = (pmax - pmin) * 0.08 || 1;
+        pmin -= pad; pmax += pad;
+        const X = v => L + ((v - x0) / (x1 - x0)) * (W - L - R);
+        const Y = v => H - B - ((v - pmin) / (pmax - pmin)) * (H - B - T);
+        const add = (t, a, txt, parent) => (parent || svg).appendChild(mk(t, a, txt, NS));
+
+        const defs = add('defs');
+        const grad = add('linearGradient', { id: 'curve-fill', x1: '0', y1: '0', x2: '0', y2: '1' }, undefined, defs);
+        add('stop', { offset: '0%', 'stop-color': 'var(--accent)', 'stop-opacity': '0.20' }, undefined, grad);
+        add('stop', { offset: '100%', 'stop-color': 'var(--accent)', 'stop-opacity': '0' }, undefined, grad);
+
+        for (let i = 0; i <= 4; i++) {
+          const f = i / 4, pv = pmin + (pmax - pmin) * f, xv = x0 + (x1 - x0) * f;
+          const yy = Y(pv), xx = X(xv);
+          add('line', { x1: L, x2: W - R, y1: yy, y2: yy, stroke: 'var(--border)', 'stroke-dasharray': i ? '3 4' : '' });
+          add('text', { x: L - 8, y: yy + 4, 'text-anchor': 'end', fill: 'var(--muted)', 'font-family': 'var(--mono)', 'font-size': '11' }, pv.toFixed(1));
+          add('text', { x: xx, y: H - B + 16, 'text-anchor': 'middle', fill: 'var(--muted)', 'font-family': 'var(--mono)', 'font-size': '11' }, xv.toFixed(1) + '%');
+        }
+        add('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', fill: 'var(--muted)', 'font-family': 'var(--sans)', 'font-size': '11' }, 'Yield (%)');
+        add('text', { x: 14, y: (T + H - B) / 2, 'text-anchor': 'middle', fill: 'var(--muted)', 'font-family': 'var(--sans)', 'font-size': '11', transform: 'rotate(-90 14 ' + ((T + H - B) / 2) + ')' }, 'Clean price');
+
+        const coords = pts.map(q => [X(Number(q.y)), Y(Number(q.p))]);
+        const lineD = coords.map((c, i) => (i ? 'L' : 'M') + c[0].toFixed(2) + ' ' + c[1].toFixed(2)).join(' ');
+        const areaD = lineD + ' L' + coords[coords.length - 1][0].toFixed(2) + ' ' + (H - B) + ' L' + coords[0][0].toFixed(2) + ' ' + (H - B) + ' Z';
+        add('path', { d: areaD, fill: 'url(#curve-fill)' });
+        add('path', { d: lineD, fill: 'none', stroke: 'var(--accent)', 'stroke-width': '2.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+
+        const cx = X(Number(y0)), cy = Y(Number(p0));
+        add('circle', { cx: cx.toFixed(2), cy: cy.toFixed(2), r: '10', fill: 'var(--accent)', 'fill-opacity': '0.2' });
+        add('circle', { cx: cx.toFixed(2), cy: cy.toFixed(2), r: '4.5', fill: 'var(--accent)', stroke: 'var(--surface)', 'stroke-width': '2' });
+        const ptText = Number(y0).toFixed(2) + '% -> ' + Number(p0).toFixed(3);
+        $('curve-point').textContent = ptText;
+        svg.setAttribute('aria-label', 'Clean price as a function of yield; current yield ' + Number(y0).toFixed(2) + '% at clean price ' + Number(p0).toFixed(3));
+      };
+
+      const renderPrice = r => {
+        $('m-clean').textContent = fmt(r.clean, 6);
+        $('m-dirty').textContent = fmt(r.dirty, 6);
+        $('m-dirty-top').textContent = fmt(r.dirty, 4);
+        $('m-accrued').textContent = fmt(r.accrued, 6);
+        $('m-ytm').textContent = fmt(r.ytm_pct, 6);
+        $('m-ytm-top').textContent = fmt(r.ytm_pct, 4) + '%';
+        $('m-mod').textContent = fmt(r.modified, 4);
+        $('m-mac').textContent = fmt(r.macaulay, 4);
+        $('m-conv').textContent = fmt(r.convexity, 3);
+        $('m-dv01').textContent = fmt(r.dv01, 5);
+        $('m-elas').textContent = fmt(r.yield_elasticity, 4);
+        $('hero-isin').textContent = ($('isin').value.trim() || 'CUSTOM') + ' - settlement ' + ($('settle').value || '-');
+        $('parity').textContent = 'Decimal(50-digit) reference clean price: ' + r.ref_clean + ' | fast - reference = ' + Number(r.parity_abs_diff).toExponential(2);
+        $('price-badge').textContent = 'Done';
+        const tb = $('cf');
+        clear(tb);
+        const cfs = r.cashflows || [];
+        $('cf-count').textContent = cfs.length + (cfs.length === 1 ? ' payment' : ' payments');
+        cfs.forEach(c => {
+          const tr = mk('tr');
+          tr.appendChild(mk('td', null, c.date));
+          tr.appendChild(mk('td', null, fmt(c.amount, 6)));
+          tb.appendChild(tr);
+        });
+        drawChart(r.curve, r.ytm_pct, r.clean);
+      };
+
+      const setBusy = busy => {
+        $('go-price').disabled = busy;
+        $('go-elas').disabled = busy;
+        $('top-run').disabled = busy;
+      };
+
+      const priceIt = () => {
+        setBusy(true);
+        setErr('');
+        return api('/api/price', {
+          bond: bondPayload(),
+          settlement: $('settle').value,
+          mode: $('mode').value,
+          value: $('value').value
+        }).then(renderPrice).catch(e => setErr(e.message)).then(() => setBusy(false));
+      };
+
+      const parseOrders = () => {
+        const yields = [], quantities = [];
+        const lines = $('orders').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        if (!lines.length) throw new Error('Enter at least two "yield %, size" lines.');
+        lines.forEach(line => {
+          const p = line.split(/[,\s;]+/).filter(Boolean);
+          const y = parseFloat(p[0]), q = parseFloat(p[1]);
+          if (p.length < 2 || !isFinite(y) || !isFinite(q)) throw new Error('Bad line: ' + line);
+          yields.push(y);
+          quantities.push(q);
+        });
+        return { yields: yields, quantities: quantities };
+      };
+
+      const elasIt = () => {
+        setErr('');
+        let o;
+        try { o = parseOrders(); } catch (e) { setErr(e.message); return; }
+        setBusy(true);
+        api('/api/elasticity', {
+          bond: bondPayload(),
+          settlement: $('settle').value,
+          yields: o.yields,
+          quantities: o.quantities
+        }).then(r => {
+          $('e-val').textContent = fmt(r.elasticity, 3);
+          $('e-ci').textContent = '[' + fmt(r.ci_low, 3) + ', ' + fmt(r.ci_high, 3) + ']';
+          $('e-r2').textContent = fmt(r.r_squared, 3);
+          $('e-se').textContent = fmt(r.std_error, 3);
+          $('e-n').textContent = String(r.n);
+          $('e-n-top').textContent = String(r.n);
+          $('e-regime').textContent = String(r.regime);
+          $('e-regime-top').textContent = String(r.regime);
+          $('e-hint').textContent = String(r.hint || '');
+          $('el-badge').textContent = 'Done';
+        }).catch(e => setErr(e.message)).then(() => setBusy(false));
+      };
+
+      const loadBond = b => {
+        $('isin').value = b.isin;
+        $('coupon').value = String(parseFloat((parseFloat(b.coupon_rate) * 100).toFixed(8)));
+        $('freq').value = String(b.frequency);
+        $('issue').value = b.issue_date;
+        $('maturity').value = b.maturity_date;
+        $('dc').value = b.day_count;
+        $('bdc').value = b.bdc || 'MODIFIED_FOLLOWING';
+        $('eom').checked = !!b.eom;
+        $('cal').value = b.calendar || '';
+        if (b.market_yield !== undefined && $('mode').value === 'yield') {
+          $('value').value = (b.market_yield * 100).toFixed(4);
+        }
+      };
+
+      const setView = which => {
+        VIEW = which;
+        const p = which === 'price';
+        $('pricebox').hidden = !p;
+        $('elasbox').hidden = p;
+        $('out-price').hidden = !p;
+        $('out-elas').hidden = p;
+        $('top-run-label').textContent = p ? 'Price it' : 'Estimate';
+        $('ws-title').textContent = p ? 'Bond pricing, exact to 50 digits.' : 'Demand elasticity from order flow.';
+        [['top-price', 'top-elas'], ['side-price', 'side-elas'], ['ul-price', 'ul-elas']].forEach(pair => {
+          if (p) {
+            $(pair[0]).setAttribute('aria-current', 'page');
+            $(pair[1]).removeAttribute('aria-current');
+          } else {
+            $(pair[1]).setAttribute('aria-current', 'page');
+            $(pair[0]).removeAttribute('aria-current');
+          }
+        });
+        setErr('');
+      };
+
+      ['top-price', 'side-price', 'ul-price'].forEach(id => $(id).addEventListener('click', () => setView('price')));
+      ['top-elas', 'side-elas', 'ul-elas'].forEach(id => $(id).addEventListener('click', () => setView('elas')));
+      ['light', 'auto', 'dark'].forEach(m => $('theme-' + m).addEventListener('click', () => setTheme(m)));
+      $('top-run').addEventListener('click', () => (VIEW === 'price' ? priceIt : elasIt)());
+      $('engine-form').addEventListener('submit', e => { e.preventDefault(); (VIEW === 'price' ? priceIt : elasIt)(); });
+      $('mode').addEventListener('change', () => { $('valuelabel').textContent = $('mode').value === 'yield' ? 'Yield %' : 'Clean price'; });
+      $('sample').addEventListener('change', () => {
+        const b = SAMPLE && SAMPLE.bonds.find(x => x.isin === $('sample').value);
+        if (b) { loadBond(b); if (VIEW === 'price') priceIt(); }
+      });
+      $('load-orders').addEventListener('click', () => {
+        if (!SAMPLE || !SAMPLE.orders) return;
+        const o = SAMPLE.orders;
+        const b = SAMPLE.bonds.find(x => x.isin === o.isin);
+        if (b) { $('sample').value = b.isin; loadBond(b); }
+        $('orders').value = o.yields.map((y, i) => (y * 100).toFixed(4) + ', ' + o.quantities[i]).join('\n');
+        setErr('');
+      });
+      $('copy-cmd').addEventListener('click', () => {
+        const btn = $('copy-cmd'), code = $('cmd-text');
+        const flash = label => { btn.textContent = label; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); };
+        const fallback = () => {
+          const r = document.createRange();
+          r.selectNodeContents(code);
+          const s = window.getSelection();
+          s.removeAllRanges();
+          s.addRange(r);
+          flash('Selected');
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText('make ui').then(() => flash('Copied'), fallback);
+        } else {
+          fallback();
+        }
+      });
+
+      fetch('/api/sample').then(r => {
+        if (!r.ok) throw new Error('Request failed (' + r.status + ')');
+        return r.json();
+      }).then(s => {
+        SAMPLE = s;
+        $('settle').value = s.settlement;
+        (s.calendars || []).forEach(c => $('cal').appendChild(mk('option', { value: c }, c)));
+        (s.bonds || []).forEach(b => $('sample').appendChild(mk('option', { value: b.isin }, b.isin)));
+        if (s.bonds && s.bonds.length) { loadBond(s.bonds[0]); priceIt(); }
+      }).catch(e => setErr('Could not load sample data: ' + e.message));
+    })();
+  </script>
+</body>
+
+</html>

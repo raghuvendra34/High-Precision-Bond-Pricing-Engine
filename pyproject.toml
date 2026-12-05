@@ -1,0 +1,9 @@
+[project]
+name = "yubi-bond"
+version = "1.0.0"
+description = "Deterministic, high-throughput fixed-income pricing engine (Yubi campus challenge, Problem 1)"
+requires-python = ">=3.9"
+dependencies = []          # intentionally empty: standard library only, nothing to pin or drift
+
+[tool.setuptools.packages.find]
+where = ["src"]
